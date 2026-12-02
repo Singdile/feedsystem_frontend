@@ -11,8 +11,9 @@ const loaded = ref(false)
 </script>
 
 <template>
-  <router-link :to="`/videos/${video.id}`" class="video-card">
-    <div class="thumb">
+  <article class="video-card">
+    <router-link :to="`/videos/${video.id}`" class="card-main">
+      <div class="thumb">
       <div v-if="video.cover_url && !loaded && !imgError" class="thumb-skeleton" aria-hidden="true"></div>
       <img
         v-if="video.cover_url && !imgError"
@@ -28,15 +29,18 @@ const loaded = ref(false)
           <path d="M8 5v14l11-7z" />
         </svg>
       </span>
+      </div>
+      <div class="meta">
+        <h3 class="title">{{ video.title }}</h3>
+        <p class="byline">{{ video.author.username }} · {{ formatDate(video.created_at) }}</p>
+      </div>
+    </router-link>
+    <div v-if="video.hash_tags && video.hash_tags.length" class="tags">
+      <router-link v-for="t in video.hash_tags" :key="t" class="chip" :to="{ name: 'tag', params: { name: t } }">
+        #{{ t }}
+      </router-link>
     </div>
-    <div class="meta">
-      <h3 class="title">{{ video.title }}</h3>
-      <p class="byline">{{ video.author.username }} · {{ formatDate(video.created_at) }}</p>
-      <p v-if="video.hash_tags && video.hash_tags.length" class="tags">
-        <span v-for="t in video.hash_tags" :key="t" class="chip">#{{ t }}</span>
-      </p>
-    </div>
-  </router-link>
+  </article>
 </template>
 
 <style scoped>
@@ -46,6 +50,10 @@ const loaded = ref(false)
   overflow: hidden;
   background: var(--surface);
   transition: var(--trans-transform), var(--trans-colors);
+}
+
+.card-main {
+  display: block;
 }
 
 .video-card:hover {
@@ -135,7 +143,8 @@ const loaded = ref(false)
 }
 
 .tags {
-  margin: var(--sp-2) 0 0;
+  margin: 0;
+  padding: 0 var(--sp-3) var(--sp-3);
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -148,5 +157,11 @@ const loaded = ref(false)
   padding: 2px 8px;
   border: 1px solid var(--border-strong);
   background: var(--surface-2);
+  transition: var(--trans-colors);
+}
+
+.chip:hover {
+  border-color: var(--signal);
+  background: var(--signal-soft);
 }
 </style>

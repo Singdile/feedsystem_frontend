@@ -6,12 +6,15 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'feed', component: () => import('../views/FeedView.vue') },
     { path: '/popular', name: 'popular', component: () => import('../views/PopularView.vue') },
+    { path: '/tags/:name', name: 'tag', component: () => import('../views/TagView.vue') },
     { path: '/u/:id', name: 'author', component: () => import('../views/AuthorView.vue') },
     { path: '/videos/:id', name: 'video-detail', component: () => import('../views/VideoDetailView.vue') },
     { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), meta: { guestOnly: true } },
     { path: '/register', name: 'register', component: () => import('../views/RegisterView.vue'), meta: { guestOnly: true } },
     { path: '/publish', name: 'publish', component: () => import('../views/PublishView.vue'), meta: { requiresAuth: true } },
     { path: '/me', name: 'my-videos', component: () => import('../views/MyVideosView.vue'), meta: { requiresAuth: true } },
+    { path: '/search', name: 'search', component: () => import('../views/SearchView.vue'), meta: { requiresAuth: true } },
+    { path: '/settings', name: 'settings', component: () => import('../views/SettingsView.vue'), meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

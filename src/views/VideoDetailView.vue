@@ -84,23 +84,28 @@ async function load() {
 onMounted(load)
 watch(() => route.params.id, load)
 
-async function toggleLike() {
+async function toggleRating(target: 'like' | 'dislike') {
   const v = video.value
   if (!v) return
   if (!auth.isLoggedIn) {
-    showToast('请先登录后再点赞')
+    showToast('请先登录后再评价')
     return
   }
-  const nextAction: 'like' | 'none' = v.status === 1 ? 'none' : 'like'
+  const targetStatus = target === 'like' ? 1 : -1
+  const nextAction: 'like' | 'dislike' | 'none' = v.status === targetStatus ? 'none' : target
   try {
     const stat = await setRating(v.id, nextAction)
     let liked = v.liked_count
-    if (stat === 1 && v.status !== 1) liked += 1
-    else if (stat !== 1 && v.status === 1) liked = Math.max(0, liked - 1)
+    let disliked = v.disliked_count
+    if (v.status === 1) liked = Math.max(0, liked - 1)
+    if (v.status === -1) disliked = Math.max(0, disliked - 1)
+    if (stat === 1) liked += 1
+    if (stat === -1) disliked += 1
     v.status = stat
     v.liked_count = liked
+    v.disliked_count = disliked
   } catch (e) {
-    showToast((e as Error).message || '点赞失败')
+    showToast((e as Error).message || '评价失败')
   }
 }
 
@@ -227,7 +232,7 @@ async function onDelete() {
               class="action-btn"
               :class="{ 'is-liked': video.status === 1 }"
               aria-label="点赞"
-              @click="toggleLike"
+              @click="toggleRating('like')"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path
@@ -235,6 +240,17 @@ async function onDelete() {
                 />
               </svg>
               {{ video.liked_count > 0 ? video.liked_count : '赞' }}
+            </button>
+            <button
+              class="action-btn"
+              :class="{ 'is-disliked': video.status === -1 }"
+              aria-label="不喜欢"
+              @click="toggleRating('dislike')"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M15 3H6.7a2 2 0 0 0-1.9 1.4L3 10v2h6l-1 5.2A2.4 2.4 0 0 0 10.4 20L16 13V5a2 2 0 0 0-1-2zm3 1h3v9h-3V4z" />
+              </svg>
+              {{ video.disliked_count > 0 ? video.disliked_count : '不喜欢' }}
             </button>
             <button class="action-btn" aria-label="评论" @click="commentOpen = true">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -258,7 +274,9 @@ async function onDelete() {
           <p v-else class="detail-desc muted">作者没有添加简介</p>
 
           <p v-if="video.hash_tags && video.hash_tags.length" class="detail-tags">
-            <span v-for="t in video.hash_tags" :key="t" class="chip">#{{ t }}</span>
+            <router-link v-for="t in video.hash_tags" :key="t" class="chip" :to="{ name: 'tag', params: { name: t } }">
+              #{{ t }}
+            </router-link>
           </p>
         </div>
       </div>
@@ -359,6 +377,12 @@ async function onDelete() {
   border-color: var(--signal);
   color: var(--signal);
   background: var(--signal-soft);
+}
+
+.action-btn.is-disliked {
+  color: var(--warning);
+  border-color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 8%, transparent);
 }
 
 .detail-desc {

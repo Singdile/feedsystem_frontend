@@ -16,6 +16,13 @@ export function listFollowingFeed(cursor?: string, limit = 10): Promise<ListResu
   return request<ListResult>(`/feed/following?${q.toString()}`)
 }
 
+// 标签流（公开）：按后端提取出的标签名查询，游标分页
+export function listFeedByTag(tagName: string, cursor?: string, limit = 12): Promise<ListResult> {
+  const q = new URLSearchParams({ tag_name: tagName, limit: String(limit) })
+  if (cursor) q.set('cursor', cursor)
+  return request<ListResult>(`/feed/tag?${q.toString()}`)
+}
+
 export interface PopularResult {
   items: VideoView[]
   as_of: number

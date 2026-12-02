@@ -11,10 +11,11 @@ export function proxiedUrl(url: string): string {
   return `${window.location.origin}/minio${u.pathname}${u.search}`
 }
 
-export async function uploadPart(presignedUrl: string, blob: Blob): Promise<void> {
+export async function uploadPart(presignedUrl: string, blob: Blob, signal?: AbortSignal): Promise<void> {
   const res = await fetch(proxiedUrl(presignedUrl), {
     method: 'PUT',
     body: blob,
+    signal,
     // 分片是视频，必须带 video/mp4：否则 MinIO 以 octet-stream 存储，
     // 浏览器 + nosniff 会拒绝渲染为视频（播放失败）。
     headers: { 'Content-Type': 'video/mp4' },
@@ -23,19 +24,32 @@ export async function uploadPart(presignedUrl: string, blob: Blob): Promise<void
 }
 
 // spark-md5 增量计算文件哈希（不整读进内存）
-export function fileHash(file: File): Promise<string> {
+export function fileHash(file: File, signal?: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
+    signal?.throwIfAborted()
     const spark = new SparkMD5.ArrayBuffer()
     const chunk = 2 * 1024 * 1024
     const reader = new FileReader()
     let pos = 0
 
-    reader.onerror = () => reject(new Error('读取文件失败'))
+    const cleanup = () => signal?.removeEventListener('abort', abort)
+    const abort = () => reader.abort()
+    signal?.addEventListener('abort', abort, { once: true })
+
+    reader.onerror = () => {
+      cleanup()
+      reject(new Error('读取文件失败'))
+    }
+    reader.onabort = () => {
+      cleanup()
+      reject(new DOMException('上传已取消', 'AbortError'))
+    }
     reader.onload = () => {
       spark.append(reader.result as ArrayBuffer)
       if (pos < file.size) {
         readNext()
       } else {
+        cleanup()
         resolve(spark.end())
       }
     }
@@ -60,10 +74,13 @@ export async function uploadVideoFile(
   onProgress: (p: UploadProgress) => void,
   onStage: (stage: string) => void,
   onUploadId?: (id: string) => void,
+  signal?: AbortSignal,
 ): Promise<string> {
+  signal?.throwIfAborted()
   onStage('计算文件哈希')
-  const hash = await fileHash(file)
+  const hash = await fileHash(file, signal)
 
+  signal?.throwIfAborted()
   onStage('初始化上传')
   const init = await (await import('./video')).initVideo({
     file_name: file.name,
@@ -83,17 +100,19 @@ export async function uploadVideoFile(
   let idx = 0
   const workers = Array.from({ length: Math.min(CONCURRENCY, total) }, async () => {
     while (idx < total) {
+      signal?.throwIfAborted()
       const i = idx++
       if (doneSet.has(i + 1)) continue
       const start = i * PART_SIZE
       const blob = file.slice(start, Math.min(start + PART_SIZE, file.size))
-      await uploadPart(init.part_urls[i], blob)
+      await uploadPart(init.part_urls[i], blob, signal)
       done += 1
       onProgress({ done, total })
     }
   })
   await Promise.all(workers)
 
+  signal?.throwIfAborted()
   onStage('合并分片')
   const complete = await (await import('./video')).completeUpload(init.upload_id)
   return complete.video_key

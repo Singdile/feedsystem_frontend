@@ -37,6 +37,9 @@ async function onSubmit() {
       <h1 class="auth-title">登录</h1>
       <p class="auth-sub">继续你的时间线</p>
 
+      <div v-if="route.query.password_changed === '1'" class="alert alert-success" role="status">
+        密码已更新，请重新登录
+      </div>
       <div v-if="error" class="alert alert-error" role="alert">{{ error }}</div>
 
       <div class="field">

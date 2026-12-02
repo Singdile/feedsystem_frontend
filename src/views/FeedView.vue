@@ -97,21 +97,25 @@ function playAt(i: number) {
   activeIdx.value = i
 }
 
-// ---- 点赞（rating）：状态与计数直接来自 feed item 的 status / liked_count ----
-async function toggleLike(v: VideoView) {
+// ---- 赞/踩（rating）：状态与计数直接来自 feed item ----
+async function toggleRating(v: VideoView, target: 'like' | 'dislike') {
   if (!auth.isLoggedIn) {
-    showToast('请先登录后再点赞')
+    showToast('请先登录后再评价')
     return
   }
-  const nextAction: 'like' | 'none' = v.status === 1 ? 'none' : 'like'
+  const targetStatus = target === 'like' ? 1 : -1
+  const nextAction: 'like' | 'dislike' | 'none' = v.status === targetStatus ? 'none' : target
   try {
     const stat = await setRating(v.id, nextAction)
     let liked = v.liked_count
-    if (stat === 1 && v.status !== 1) liked += 1
-    else if (stat !== 1 && v.status === 1) liked = Math.max(0, liked - 1)
-    patchItem(v.id, { status: stat, liked_count: liked })
+    let disliked = v.disliked_count
+    if (v.status === 1) liked = Math.max(0, liked - 1)
+    if (v.status === -1) disliked = Math.max(0, disliked - 1)
+    if (stat === 1) liked += 1
+    if (stat === -1) disliked += 1
+    patchItem(v.id, { status: stat, liked_count: liked, disliked_count: disliked })
   } catch (e) {
-    showToast((e as Error).message || '点赞失败')
+    showToast((e as Error).message || '评价失败')
   }
 }
 
@@ -322,6 +326,10 @@ function avatarChar(username: string) {
   return (username || '?').charAt(0).toUpperCase()
 }
 
+function goTag(text: string) {
+  router.push({ name: 'tag', params: { name: text.replace(/^#/, '') } })
+}
+
 async function shareLink(id: number) {
   try {
     await navigator.clipboard.writeText(`${location.origin}/videos/${id}`)
@@ -385,7 +393,7 @@ function goFullscreen(i: number) {
         :show-info="false"
         :show-fullscreen="true"
         :muted="true"
-        :preload="'auto'"
+        :preload="'metadata'"
         :ref="(c: any) => trackComp(i, c)"
         @state="(s: any) => onState(i, s)"
         @progress="(p: any) => onProgress(i, p)"
@@ -415,7 +423,9 @@ function goFullscreen(i: number) {
         <h1 class="meta-title">{{ v.title }}</h1>
         <p v-if="v.description" class="meta-desc">
           <template v-for="(seg, si) in tagify(v.description)" :key="si">
-            <span v-if="seg.isTag" class="tag neon">{{ seg.text }}</span>
+            <button v-if="seg.isTag" class="tag neon" type="button" @click.stop="goTag(seg.text)">
+              {{ seg.text }}
+            </button>
             <template v-else>{{ seg.text }}</template>
           </template>
         </p>
@@ -442,7 +452,7 @@ function goFullscreen(i: number) {
           class="rail-btn"
           :class="{ 'is-liked': v.status === 1 }"
           aria-label="点赞"
-          @click="toggleLike(v)"
+          @click="toggleRating(v, 'like')"
         >
           <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path
@@ -450,6 +460,18 @@ function goFullscreen(i: number) {
             />
           </svg>
           <span class="rail-label">{{ v.liked_count > 0 ? v.liked_count : '' }}</span>
+        </button>
+
+        <button
+          class="rail-btn"
+          :class="{ 'is-disliked': v.status === -1 }"
+          aria-label="不喜欢"
+          @click="toggleRating(v, 'dislike')"
+        >
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M15 3H6.7a2 2 0 0 0-1.9 1.4L3 10v2h6l-1 5.2A2.4 2.4 0 0 0 10.4 20L16 13V5a2 2 0 0 0-1-2zm3 1h3v9h-3V4z" />
+          </svg>
+          <span class="rail-label">{{ v.disliked_count > 0 ? v.disliked_count : '' }}</span>
         </button>
 
         <button class="rail-btn" aria-label="评论" @click="openComments(v)">
@@ -700,6 +722,11 @@ function goFullscreen(i: number) {
 .rail-btn.is-liked {
   border-color: var(--signal);
   background: var(--signal-soft);
+}
+
+.rail-btn.is-disliked {
+  color: var(--warning);
+  border-color: var(--warning);
 }
 
 .rail-btn.is-liked svg {

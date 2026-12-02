@@ -13,6 +13,10 @@ export function completeUpload(uploadId: string): Promise<CompleteResp> {
   return request<CompleteResp>(`/uploads/videos/${uploadId}/complete`, { method: 'POST' })
 }
 
+export function abortUpload(uploadId: string): Promise<void> {
+  return request<void>(`/uploads/videos/${uploadId}/abort`, { method: 'POST' })
+}
+
 export function uploadCover(file: File): Promise<CoverResp> {
   const fd = new FormData()
   fd.append('file', file)

@@ -70,6 +70,7 @@ async function onLogout() {
         </div>
         <router-link v-else to="/" class="nav-link">时间线</router-link>
         <router-link to="/popular" class="nav-link">热门视频</router-link>
+        <router-link v-if="auth.isLoggedIn" to="/search" class="nav-link">搜索</router-link>
         <router-link v-if="auth.isLoggedIn" to="/publish" class="nav-link">发布视频</router-link>
         <router-link v-if="auth.isLoggedIn" to="/me" class="nav-link">我的</router-link>
       </nav>
@@ -77,7 +78,7 @@ async function onLogout() {
       <div class="nav-user">
         <template v-if="auth.isLoggedIn">
           <NotificationBell />
-          <span class="user-name">{{ auth.account?.username }}</span>
+          <router-link to="/settings" class="user-name" title="账号设置">{{ auth.account?.username }}</router-link>
           <button class="btn btn-ghost btn-sm" @click="onLogout">退出</button>
         </template>
         <template v-else>

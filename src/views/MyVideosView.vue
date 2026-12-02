@@ -175,7 +175,10 @@ watch(tab, async () => {
   <div class="page container">
     <div class="section-head">
       <h2>我的</h2>
-      <router-link to="/publish" class="btn btn-primary btn-sm">发布新视频</router-link>
+      <div class="head-actions">
+        <router-link to="/settings" class="btn btn-ghost btn-sm">账号设置</router-link>
+        <router-link to="/publish" class="btn btn-primary btn-sm">发布新视频</router-link>
+      </div>
     </div>
 
     <div class="profile-bar">
@@ -302,6 +305,11 @@ watch(tab, async () => {
 </template>
 
 <style scoped>
+.head-actions {
+  display: flex;
+  gap: var(--sp-2);
+}
+
 .profile-bar {
   display: flex;
   align-items: center;

@@ -34,7 +34,7 @@ npm run preview # 本地预览 dist
 src/
   api/          # 接口封装（feed/rating/comment/social/notification/user/video/minio）
   components/   # 组件（VideoCard/CommentDrawer/NotificationBell/NavBar/ImmersiveVideo）
-  views/        # 页面（Feed/Popular/Author/MyVideos/VideoDetail/Login/Register）
+  views/        # 页面（Feed/Popular/Tag/Search/Author/MyVideos/Settings/VideoDetail/Login/Register/Publish）
   stores/       # Pinia（auth 登录态）
   router/       # 路由
 ```

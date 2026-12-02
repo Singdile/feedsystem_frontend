@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { publish, uploadCover } from '../api/video'
+import { abortUpload, publish, uploadCover } from '../api/video'
 import { uploadVideoFile } from '../api/minio'
 import type { UploadProgress } from '../api/minio'
 import { formatBytes } from '../utils/format'
@@ -18,6 +18,7 @@ const busy = ref(false)
 const stageText = ref('')
 const progress = ref<UploadProgress>({ done: 0, total: 0 })
 const error = ref('')
+const controller = ref<AbortController | null>(null)
 
 const percent = computed(() => {
   if (progress.value.total === 0) return 0
@@ -37,6 +38,10 @@ function onVideoPicked(e: Event) {
     error.value = '视频不能超过 2GB'
     return
   }
+  if (f.type !== 'video/mp4' && !f.name.toLowerCase().endsWith('.mp4')) {
+    error.value = '当前上传服务仅支持 MP4 视频'
+    return
+  }
   error.value = ''
   videoFile.value = f
 }
@@ -46,6 +51,14 @@ function onCoverPicked(e: Event) {
   if (!f) return
   if (!f.type.startsWith('image/')) {
     error.value = '封面需要是图片文件'
+    return
+  }
+  if (f.size > 10 * 1024 * 1024) {
+    error.value = '封面图片不能超过 10MB'
+    return
+  }
+  if (!/\.(jpe?g|png|webp)$/i.test(f.name)) {
+    error.value = '封面仅支持 JPG、PNG 或 WebP'
     return
   }
   error.value = ''
@@ -58,6 +71,9 @@ async function onSubmit() {
   if (!canStart.value) return
   busy.value = true
   error.value = ''
+  controller.value = new AbortController()
+  let uploadId = ''
+  let uploadCompleted = false
   try {
     const vf = videoFile.value!
     const cf = coverFile.value!
@@ -65,7 +81,14 @@ async function onSubmit() {
     stageText.value = '上传封面'
     const cover = await uploadCover(cf)
 
-    const videoKey = await uploadVideoFile(vf, (p) => (progress.value = p), (s) => (stageText.value = s))
+    const videoKey = await uploadVideoFile(
+      vf,
+      (p) => (progress.value = p),
+      (s) => (stageText.value = s),
+      (id) => (uploadId = id),
+      controller.value.signal,
+    )
+    uploadCompleted = true
 
     stageText.value = '提交发布'
     const res = await publish({
@@ -77,10 +100,18 @@ async function onSubmit() {
 
     router.push({ name: 'video-detail', params: { id: res.id } })
   } catch (e) {
-    error.value = (e as Error).message
+    if (uploadId && !uploadCompleted) await abortUpload(uploadId).catch(() => {})
+    error.value = (e as Error).name === 'AbortError' ? '已取消上传，临时分片已清理' : (e as Error).message
     busy.value = false
     stageText.value = ''
+    controller.value = null
   }
+}
+
+function cancelUpload() {
+  if (!controller.value) return
+  stageText.value = '正在取消上传'
+  controller.value.abort()
 }
 </script>
 
@@ -109,16 +140,16 @@ async function onSubmit() {
       <section class="panel" aria-label="选择文件">
         <div class="field">
           <label for="video-file">视频文件</label>
-          <input id="video-file" class="file-input" type="file" accept="video/*" :disabled="busy" @change="onVideoPicked" />
+          <input id="video-file" class="file-input" type="file" accept="video/mp4,.mp4" :disabled="busy" @change="onVideoPicked" />
           <p v-if="videoFile" class="file-hint" role="status">
             已选择：{{ videoFile.name }}（{{ formatBytes(videoFile.size) }}）
           </p>
-          <p v-else class="file-hint">支持 mp4 / webm / mov 等，不超过 2GB，将自动分片上传</p>
+          <p v-else class="file-hint">支持 MP4，不超过 2GB，将自动分片上传</p>
         </div>
 
         <div class="field">
           <label for="cover-file">封面图</label>
-          <input id="cover-file" class="file-input" type="file" accept="image/*" :disabled="busy" @change="onCoverPicked" />
+          <input id="cover-file" class="file-input" type="file" accept="image/jpeg,image/png,image/webp" :disabled="busy" @change="onCoverPicked" />
           <div v-if="coverPreview" class="cover-preview">
             <img :src="coverPreview" alt="封面预览" />
           </div>
@@ -132,6 +163,7 @@ async function onSubmit() {
           <div class="progress-bar" :style="{ width: `${percent}%` }"></div>
         </div>
         <p class="progress-percent">{{ percent }}%（{{ progress.done }}/{{ progress.total }} 分片）</p>
+        <button class="btn btn-danger btn-sm cancel-upload" type="button" @click="cancelUpload">取消上传</button>
       </section>
 
       <button class="btn btn-primary submit-btn" :disabled="!canStart" @click="onSubmit">
@@ -219,6 +251,10 @@ async function onSubmit() {
   margin: var(--sp-2) 0 0;
   font-size: var(--font-size-sm);
   color: var(--text-3);
+}
+
+.cancel-upload {
+  margin-top: var(--sp-4);
 }
 
 .submit-btn {
